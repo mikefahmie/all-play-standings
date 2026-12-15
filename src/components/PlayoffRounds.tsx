@@ -8,12 +8,23 @@ function PlayoffTeamRow({
   team,
   advanceCount,
   isComplete,
+  isTiedOnWeekPoints,
 }: {
   rank: number;
   team: PlayoffTeamResult;
   advanceCount: number;
   isComplete: boolean;
+  isTiedOnWeekPoints: boolean;
 }) {
+  // Season points break exact week-score ties, so highlight them when the
+  // week score alone doesn't separate this team from a neighbor.
+  const seasonColor = isTiedOnWeekPoints ? "text-accent" : "text-muted";
+  const cutoffLabel = !isComplete
+    ? "Cutoff"
+    : advanceCount === 1
+      ? "Champion"
+      : "Advances";
+
   return (
     <>
       <div className="flex items-center gap-3 rounded border border-divider bg-[image:var(--gradient-surface)] px-4 py-3">
@@ -32,6 +43,12 @@ function PlayoffTeamRow({
           </span>
         </div>
         <div className="flex shrink-0 items-end gap-4">
+          <div className="hidden flex-col items-end gap-0.5 sm:flex">
+            <span className="text-[10px] uppercase tracking-wide text-muted">Season</span>
+            <span className={`font-mono text-sm tabular-nums ${seasonColor}`}>
+              {formatPoints(team.seasonPoints)}
+            </span>
+          </div>
           <div className="flex flex-col items-end gap-0.5">
             <span className="text-[10px] uppercase tracking-wide text-muted">
               Week Points
@@ -39,14 +56,17 @@ function PlayoffTeamRow({
             <span className="font-display text-2xl font-bold tabular-nums text-foreground">
               {formatPoints(team.weekPoints)}
             </span>
+            <span className={`font-mono text-xs tabular-nums sm:hidden ${seasonColor}`}>
+              {formatPoints(team.seasonPoints)} pts
+            </span>
           </div>
         </div>
       </div>
-      {isComplete && rank === advanceCount && (
+      {rank === advanceCount && (
         <div className="flex items-center gap-3" aria-hidden="true">
           <div className="h-0.5 flex-1 rounded bg-accent" />
           <span className="text-[10px] font-bold uppercase tracking-wide text-accent">
-            {advanceCount === 1 ? "Champion" : "Advances"}
+            {cutoffLabel}
           </span>
           <div className="h-0.5 flex-1 rounded bg-accent" />
         </div>
@@ -109,7 +129,8 @@ export function PlayoffRounds({ data }: { data: PlayoffData }) {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
       <p className="text-center text-sm text-muted">
         Seeded by <span className="text-foreground">all-play record</span>, not ESPN&apos;s
-        standings. No byes — each round is decided by that week&apos;s score only.
+        standings. No byes — each round is decided by that week&apos;s score only. Ties
+        go to <span className="text-foreground">season points</span>.
       </p>
 
       {champion && (
@@ -143,6 +164,14 @@ export function PlayoffRounds({ data }: { data: PlayoffData }) {
                 team={team}
                 advanceCount={round.advanceCount}
                 isComplete={round.isComplete}
+                // A 0.00 "tie" just means nobody has scored yet, so it
+                // isn't worth calling out.
+                isTiedOnWeekPoints={
+                  team.weekPoints !== 0 &&
+                  [round.teams[index - 1], round.teams[index + 1]].some(
+                    (other) => other && other.weekPoints === team.weekPoints,
+                  )
+                }
               />
             ))
           )}
