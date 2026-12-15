@@ -2,10 +2,9 @@ import { DataOrError } from "@/components/DataOrError";
 import { FreshnessIndicator } from "@/components/FreshnessIndicator";
 import { StandingsCard } from "@/components/StandingsRow";
 import { StandingsToggle } from "@/components/StandingsToggle";
+import { LAST_REGULAR_SEASON_WEEK, PLAYOFF_SPOTS } from "@/lib/all-play/league-calendar";
 import { getSeasonStandingsWithTrend } from "@/lib/all-play/season";
 import { resolveLastErrorIfEmpty, resolveLeagueDbId } from "@/lib/ingestion/page-data";
-
-const PLAYOFF_SPOTS = 6;
 
 // Standings are sorted by record first, so equal records are always adjacent.
 function sameRecord(
@@ -21,13 +20,17 @@ export default async function Standings({
   searchParams: Promise<{ includeCurrent?: string }>;
 }) {
   const { includeCurrent } = await searchParams;
-  const includeCurrentWeek = includeCurrent === "1";
 
   const leagueDbId = await resolveLeagueDbId();
 
   const seasonStandings = leagueDbId
     ? await getSeasonStandingsWithTrend(leagueDbId)
     : null;
+
+  // Once the playoffs start, standings are frozen through the last
+  // regular-season week: no live-week toggle and nothing left to refresh.
+  const isFinal = seasonStandings?.isFinal ?? false;
+  const includeCurrentWeek = !isFinal && includeCurrent === "1";
 
   // standingsExcludingCurrentWeek is null only when currentWeek === 1 (no
   // prior week to fall back to) — in that case there is nothing to exclude,
@@ -49,20 +52,27 @@ export default async function Standings({
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Season Standings
           </h1>
-          {seasonStandings && seasonStandings.currentWeek > 1 && (
+          {isFinal && (
+            <span className="flex items-center rounded bg-divider px-2 py-1 text-xs font-bold uppercase tracking-wide text-accent ring-1 ring-accent/40">
+              Final
+            </span>
+          )}
+          {!isFinal && seasonStandings && seasonStandings.currentWeek > 1 && (
             <StandingsToggle
               currentWeek={seasonStandings.currentWeek}
               includeCurrentWeek={includeCurrentWeek}
             />
           )}
         </div>
-        <FreshnessIndicator />
+        {!isFinal && <FreshnessIndicator />}
       </div>
 
       <p className="-mt-4 text-sm text-muted">
-        {includeCurrentWeek && seasonStandings && seasonStandings.currentWeek > 1
-          ? `Includes live Week ${seasonStandings.currentWeek} scores from current starters — not final.`
-          : "Standings update after each week is complete."}
+        {isFinal
+          ? `Final regular-season standings through Week ${LAST_REGULAR_SEASON_WEEK}. These set the playoff field.`
+          : includeCurrentWeek && seasonStandings && seasonStandings.currentWeek > 1
+            ? `Includes live Week ${seasonStandings.currentWeek} scores from current starters — not final.`
+            : "Standings update after each week is complete."}
       </p>
 
       <DataOrError hasData={!!standings && standings.length > 0} lastError={lastError}>

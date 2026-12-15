@@ -1,14 +1,17 @@
 import { getSupabaseClient } from "@/lib/supabase/server";
 import { computeAllPlayRecords, type TeamScore } from "./compute";
 import { resolveRelevantScores } from "./current-week";
-import { computeSeasonStandings } from "./season";
-
-const PLAYOFFS_START_WEEK = 15;
+import { isPlayoffsStarted, PLAYOFF_SPOTS, PLAYOFFS_START_WEEK } from "./league-calendar";
+import {
+  computeRegularSeasonStandings,
+  type TeamRow,
+  type WeeklyScoreRow,
+} from "./season";
 
 const ROUNDS = [
-  { week: 15, label: "Round 1", advanceCount: 4 },
-  { week: 16, label: "Round 2", advanceCount: 2 },
-  { week: 17, label: "Round 3", advanceCount: 1 },
+  { week: PLAYOFFS_START_WEEK, label: "Round 1", advanceCount: 4 },
+  { week: PLAYOFFS_START_WEEK + 1, label: "Round 2", advanceCount: 2 },
+  { week: PLAYOFFS_START_WEEK + 2, label: "Round 3", advanceCount: 1 },
 ] as const;
 
 export interface PlayoffTeamResult {
@@ -33,20 +36,6 @@ export interface PlayoffRound {
 export interface PlayoffData {
   rounds: PlayoffRound[];
   champion: PlayoffTeamResult | null;
-}
-
-interface TeamRow {
-  id: number;
-  name: string;
-  abbrev: string;
-  logo_url: string | null;
-}
-
-interface WeeklyScoreRow {
-  team_id: number;
-  week: number;
-  total_points: number;
-  is_completed: boolean;
 }
 
 export async function getPlayoffData(leagueId: number): Promise<PlayoffData | null> {
@@ -76,14 +65,21 @@ export async function getPlayoffData(leagueId: number): Promise<PlayoffData | nu
   if (leagueError) throw new Error(leagueError.message);
   if (scoresError) throw new Error(scoresError.message);
 
-  const teams = (teamRows ?? []) as TeamRow[];
-  const allScores = (scoreRows ?? []) as WeeklyScoreRow[];
-  const { currentWeek, scores } = resolveRelevantScores(
+  return buildPlayoffData(
+    (teamRows ?? []) as TeamRow[],
+    (scoreRows ?? []) as WeeklyScoreRow[],
     leagueRow?.current_week,
-    allScores,
   );
+}
 
-  if (currentWeek < PLAYOFFS_START_WEEK) {
+export function buildPlayoffData(
+  teams: TeamRow[],
+  allScores: WeeklyScoreRow[],
+  currentWeekFromLeague: number | null | undefined,
+): PlayoffData | null {
+  const { currentWeek, scores } = resolveRelevantScores(currentWeekFromLeague, allScores);
+
+  if (!isPlayoffsStarted(currentWeek)) {
     return null;
   }
 
@@ -104,8 +100,11 @@ export async function getPlayoffData(leagueId: number): Promise<PlayoffData | nu
     scoresByWeek.set(row.week, weekRows);
   }
 
-  const seasonStandings = await computeSeasonStandings(leagueId);
-  let field = seasonStandings.slice(0, 6).map((standing) => standing.teamId);
+  // Seeded from the final regular-season standings only (the same function
+  // Season Standings shows), so playoff-week scores can never reshuffle the
+  // field once a round completes.
+  const seasonStandings = computeRegularSeasonStandings(teams, scores);
+  let field = seasonStandings.slice(0, PLAYOFF_SPOTS).map((standing) => standing.teamId);
 
   const rounds: PlayoffRound[] = [];
   let champion: PlayoffTeamResult | null = null;

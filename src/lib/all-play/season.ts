@@ -1,6 +1,7 @@
 import { getSupabaseClient } from "@/lib/supabase/server";
 import { computeAllPlayRecords, type TeamScore } from "./compute";
 import { resolveRelevantScores } from "./current-week";
+import { LAST_REGULAR_SEASON_WEEK, isPlayoffsStarted } from "./league-calendar";
 
 export interface SeasonStanding {
   teamId: number;
@@ -15,14 +16,14 @@ export interface SeasonStanding {
   rank: number;
 }
 
-interface WeeklyScoreRow {
+export interface WeeklyScoreRow {
   team_id: number;
   week: number;
   total_points: number;
   is_completed: boolean;
 }
 
-interface TeamRow {
+export interface TeamRow {
   id: number;
   name: string;
   abbrev: string;
@@ -170,11 +171,25 @@ function aggregateStandings(
   return standings;
 }
 
+/**
+ * Final regular-season standings: completed weeks through
+ * LAST_REGULAR_SEASON_WEEK only, never any live or playoff-week scores.
+ * The sole source for playoff seeding, and what Season Standings shows once
+ * the playoffs have started, so the two can never disagree. During the
+ * regular season it is simply the standings from all completed weeks.
+ */
+export function computeRegularSeasonStandings(
+  teams: TeamRow[],
+  scoreRows: WeeklyScoreRow[],
+): SeasonStanding[] {
+  return aggregateStandings(teams, scoreRows, { throughWeek: LAST_REGULAR_SEASON_WEEK });
+}
+
 export async function computeSeasonStandings(
   leagueId: number,
 ): Promise<SeasonStanding[]> {
   const { teams, scoreRows } = await fetchTeamsAndScores(leagueId);
-  return aggregateStandings(teams, scoreRows);
+  return computeRegularSeasonStandings(teams, scoreRows);
 }
 
 export type Trend = "up" | "down" | "flat" | null;
@@ -213,12 +228,32 @@ export interface SeasonStandingsResult {
   standings: SeasonStandingWithTrend[];
   standingsExcludingCurrentWeek: SeasonStandingWithTrend[] | null;
   currentWeek: number;
+  /**
+   * True once the playoffs have started: `standings` are the frozen final
+   * regular-season standings and no live/in-progress view exists.
+   */
+  isFinal: boolean;
 }
 
-export async function getSeasonStandingsWithTrend(
-  leagueId: number,
-): Promise<SeasonStandingsResult> {
-  const { teams, scoreRows, currentWeek } = await fetchTeamsAndScores(leagueId);
+export function buildSeasonStandings(
+  teams: TeamRow[],
+  scoreRows: WeeklyScoreRow[],
+  currentWeek: number,
+): SeasonStandingsResult {
+  if (isPlayoffsStarted(currentWeek)) {
+    const finalStandings = computeRegularSeasonStandings(teams, scoreRows);
+    const priorStandings =
+      LAST_REGULAR_SEASON_WEEK > 1
+        ? aggregateStandings(teams, scoreRows, { throughWeek: LAST_REGULAR_SEASON_WEEK - 1 })
+        : null;
+
+    return {
+      standings: attachTrend(finalStandings, priorStandings),
+      standingsExcludingCurrentWeek: null,
+      currentWeek,
+      isFinal: true,
+    };
+  }
 
   const standings = aggregateStandings(teams, scoreRows, { inProgressWeek: currentWeek });
 
@@ -240,5 +275,13 @@ export async function getSeasonStandingsWithTrend(
     standings: standingsWithTrend,
     standingsExcludingCurrentWeek,
     currentWeek,
+    isFinal: false,
   };
+}
+
+export async function getSeasonStandingsWithTrend(
+  leagueId: number,
+): Promise<SeasonStandingsResult> {
+  const { teams, scoreRows, currentWeek } = await fetchTeamsAndScores(leagueId);
+  return buildSeasonStandings(teams, scoreRows, currentWeek);
 }

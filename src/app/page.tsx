@@ -1,7 +1,9 @@
 import { DataOrError } from "@/components/DataOrError";
 import { FreshnessIndicator } from "@/components/FreshnessIndicator";
+import { PlayoffsStartedOverlay } from "@/components/PlayoffsStartedOverlay";
 import { WeekCard } from "@/components/WeekRow";
 import { WeekSelector } from "@/components/WeekSelector";
+import { isPlayoffsStarted, PLAYOFFS_START_WEEK } from "@/lib/all-play/league-calendar";
 import { getWeekData } from "@/lib/all-play/week";
 import { resolveLastErrorIfEmpty, resolveLeagueDbId } from "@/lib/ingestion/page-data";
 
@@ -20,6 +22,13 @@ export default async function Home({
     : null;
 
   const lastError = await resolveLastErrorIfEmpty(!weekData, leagueDbId);
+
+  // Playoff weeks get greyed out behind the overlay; regular-season weeks
+  // stay fully browsable through the selector.
+  const showPlayoffsOverlay =
+    !!weekData &&
+    isPlayoffsStarted(weekData.currentWeek) &&
+    weekData.week >= PLAYOFFS_START_WEEK;
 
   return (
     <div className="flex flex-1 flex-col gap-6 bg-background px-4 py-6 font-sans sm:px-6 sm:py-8">
@@ -57,19 +66,28 @@ export default async function Home({
 
       <DataOrError hasData={!!weekData} lastError={lastError}>
         {weekData && (
-          <div
-            className={`mx-auto flex w-full max-w-2xl flex-col gap-2 ${
-              weekData.isCompleted ? "opacity-90 saturate-75" : ""
-            }`}
-          >
-            {weekData.results.map((team) => (
-              <WeekCard
-                key={`${team.teamId}-${weekData.week}`}
-                team={team}
-                week={weekData.week}
-                isCurrentWeek={weekData.week === weekData.currentWeek}
-              />
-            ))}
+          <div className="relative mx-auto w-full max-w-2xl">
+            <div
+              inert={showPlayoffsOverlay}
+              aria-hidden={showPlayoffsOverlay || undefined}
+              className={`flex flex-col gap-2 ${
+                showPlayoffsOverlay
+                  ? "pointer-events-none select-none opacity-30 grayscale"
+                  : weekData.isCompleted
+                    ? "opacity-90 saturate-75"
+                    : ""
+              }`}
+            >
+              {weekData.results.map((team) => (
+                <WeekCard
+                  key={`${team.teamId}-${weekData.week}`}
+                  team={team}
+                  week={weekData.week}
+                  isCurrentWeek={weekData.week === weekData.currentWeek}
+                />
+              ))}
+            </div>
+            {showPlayoffsOverlay && <PlayoffsStartedOverlay week={weekData.week} />}
           </div>
         )}
       </DataOrError>

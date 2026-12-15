@@ -1,5 +1,6 @@
 import { TeamLogo } from "@/components/TeamLogo";
 import { formatPoints } from "@/lib/all-play/format";
+import { PLAYOFFS_START_WEEK } from "@/lib/all-play/league-calendar";
 import type { PlayoffData, PlayoffTeamResult } from "@/lib/all-play/playoffs";
 
 function PlayoffTeamRow({
@@ -55,9 +56,9 @@ function PlayoffTeamRow({
 }
 
 const FORMAT_ROUNDS = [
-  { week: 15, label: "Round 1", detail: "All 6 qualifiers play. Bottom 2 scores are cut." },
-  { week: 16, label: "Round 2", detail: "Remaining 4 play. Bottom 2 scores are cut." },
-  { week: 17, label: "Round 3", detail: "Final 2 play. Highest score is champion." },
+  { week: PLAYOFFS_START_WEEK, label: "Round 1", detail: "All 6 qualifiers play. Bottom 2 scores are cut." },
+  { week: PLAYOFFS_START_WEEK + 1, label: "Round 2", detail: "Remaining 4 play. Bottom 2 scores are cut." },
+  { week: PLAYOFFS_START_WEEK + 2, label: "Round 3", detail: "Final 2 play. Highest score is champion." },
 ] as const;
 
 export function PlayoffFormatExplainer() {
@@ -65,7 +66,7 @@ export function PlayoffFormatExplainer() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-1 rounded border border-divider bg-[image:var(--gradient-surface)] px-4 py-4 text-center sm:px-6">
         <span className="text-[10px] font-bold uppercase tracking-wide text-accent">
-          Playoffs Begin Week 15
+          Playoffs Begin Week {PLAYOFFS_START_WEEK}
         </span>
         <p className="text-sm text-muted">
           The top 6 teams by <span className="text-foreground">all-play record</span> —

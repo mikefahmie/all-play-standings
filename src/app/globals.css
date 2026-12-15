@@ -15,6 +15,8 @@
 
   --shadow-glow-live: 0 0 0 1px color-mix(in oklab, var(--color-broadcast-live) 45%, transparent),
                       0 0 14px -3px color-mix(in oklab, var(--color-broadcast-live) 70%, transparent);
+  --shadow-glow-accent: 0 0 0 1px color-mix(in oklab, var(--color-broadcast-accent) 35%, transparent),
+                        0 0 32px -6px color-mix(in oklab, var(--color-broadcast-accent) 60%, transparent);
   --gradient-surface: linear-gradient(180deg, color-mix(in oklab, var(--color-broadcast-surface) 100%, white 3%), var(--color-broadcast-surface));
 }
 
