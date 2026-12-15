@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { DataOrError } from "@/components/DataOrError";
 import { FreshnessIndicator } from "@/components/FreshnessIndicator";
 import { PlayoffFormatExplainer, PlayoffRounds } from "@/components/PlayoffRounds";
@@ -5,6 +6,10 @@ import { getPlayoffData } from "@/lib/all-play/playoffs";
 import { resolveLastErrorIfEmpty, resolveLeagueDbId } from "@/lib/ingestion/page-data";
 
 export default async function Playoffs() {
+  // This page reads no request data, so without this Next prerenders it at
+  // build time and the bracket stays frozen at whatever week it was deployed.
+  await connection();
+
   const leagueDbId = await resolveLeagueDbId();
 
   const playoffData = leagueDbId ? await getPlayoffData(leagueDbId) : null;
