@@ -66,6 +66,7 @@ export async function GET(request: Request) {
         position,
         proTeam: getProTeamAbbreviation(player.proTeamId),
         points: player.points,
+        projectedPoints: player.projectedPoints,
         statLine: formatStatLine(position, player.stats),
         headshotUrl: getPlayerHeadshotUrl(player.playerId, player.proTeamId),
       };

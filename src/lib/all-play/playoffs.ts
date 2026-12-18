@@ -23,6 +23,8 @@ export interface PlayoffTeamResult {
   abbrev: string;
   logoUrl: string | null;
   weekPoints: number;
+  /** ESPN's live projected total; only set for the in-progress current round. */
+  projectedPoints: number | null;
   seasonPoints: number;
   advanced: boolean;
 }
@@ -61,7 +63,7 @@ export async function getPlayoffData(leagueId: number): Promise<PlayoffData | nu
       .single<{ current_week: number | null }>(),
     supabase
       .from("weekly_scores")
-      .select("team_id, week, total_points, is_completed")
+      .select("team_id, week, total_points, projected_points, is_completed")
       .eq("league_id", leagueId),
   ]);
 
@@ -149,6 +151,7 @@ export function buildPlayoffData(
       });
 
     const isComplete = field.every((teamId) => weekRows?.get(teamId)?.is_completed);
+    const showProjections = roundDef.week === currentWeek && !isComplete;
 
     const teamResults: PlayoffTeamResult[] = ranked.map((entry, index) => {
       const team = teamById.get(entry.teamId);
@@ -159,6 +162,9 @@ export function buildPlayoffData(
         abbrev: team?.abbrev ?? "???",
         logoUrl: team?.logo_url ?? null,
         weekPoints: entry.weekPoints,
+        projectedPoints: showProjections
+          ? weekRows?.get(entry.teamId)?.projected_points ?? null
+          : null,
         seasonPoints: entry.seasonPoints,
         advanced: isComplete && index < roundDef.advanceCount,
       };

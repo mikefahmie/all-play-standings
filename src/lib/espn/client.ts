@@ -27,6 +27,8 @@ export interface LeagueMetadata {
 export interface TeamWeekScore {
   teamId: number;
   totalPoints: number;
+  /** ESPN's live projected total; null for completed weeks. */
+  projectedPoints: number | null;
 }
 
 export interface WeekScores {
@@ -41,6 +43,8 @@ export interface BoxscorePlayer {
   positionId: number;
   proTeamId: number;
   points: number;
+  /** ESPN's projected points for the week (statSourceId 1), if provided. */
+  projectedPoints: number | null;
   /** Actual (non-projected) raw stats for the week, keyed by ESPN stat ID. */
   stats: Record<string, number>;
 }
@@ -76,12 +80,15 @@ interface EspnRosterEntryResponse {
 interface EspnPlayerStatsResponse {
   scoringPeriodId: number;
   statSourceId: number;
+  appliedTotal?: number;
   stats?: Record<string, number>;
 }
 
 interface EspnMatchupTeamResponse {
   teamId: number;
   totalPoints?: number;
+  totalProjectedPointsLive?: number;
+  totalProjectedPoints?: number;
   rosterForCurrentScoringPeriod?: {
     entries: EspnRosterEntryResponse[];
   };
@@ -104,6 +111,7 @@ interface EspnLeagueResponse {
 const BENCH_SLOT_ID = 20;
 const IR_SLOT_ID = 21;
 const ACTUAL_STAT_SOURCE_ID = 0;
+const PROJECTED_STAT_SOURCE_ID = 1;
 
 function getEspnCookieHeader(): string {
   const espnS2 = process.env.espn_s2;
@@ -160,15 +168,23 @@ function sumStarterPoints(entries: EspnRosterEntryResponse[] | undefined): numbe
     .reduce((sum, entry) => sum + (entry.playerPoolEntry.appliedStatTotal ?? 0), 0);
 }
 
+/**
+ * `isLiveWeek` is true for the current (not yet completed) week: the score is
+ * summed from the live starter roster, and ESPN's live projected total is
+ * kept. Completed weeks use ESPN's final total and carry no projection.
+ */
 function mapMatchupTeam(
   team: EspnMatchupTeamResponse | undefined,
-  useLiveStarterSum: boolean,
+  isLiveWeek: boolean,
 ): TeamWeekScore | null {
   if (!team) return null;
-  const totalPoints = useLiveStarterSum
+  const totalPoints = isLiveWeek
     ? sumStarterPoints(team.rosterForCurrentScoringPeriod?.entries)
     : team.totalPoints ?? 0;
-  return { teamId: team.teamId, totalPoints };
+  const projectedPoints = isLiveWeek
+    ? team.totalProjectedPointsLive ?? team.totalProjectedPoints ?? null
+    : null;
+  return { teamId: team.teamId, totalPoints, projectedPoints };
 }
 
 export async function getLeagueMetadata(
@@ -186,7 +202,11 @@ export async function getLeagueMetadata(
 
   const schedule: EspnMatchup[] = data.schedule.map((matchup) => ({
     matchupPeriodId: matchup.matchupPeriodId,
-    home: mapMatchupTeam(matchup.home, false) ?? { teamId: matchup.home.teamId, totalPoints: 0 },
+    home: mapMatchupTeam(matchup.home, false) ?? {
+      teamId: matchup.home.teamId,
+      totalPoints: 0,
+      projectedPoints: null,
+    },
     away: mapMatchupTeam(matchup.away, false),
   }));
 
@@ -259,17 +279,22 @@ function mapBoxscorePlayers(
     .filter(
       (entry) => entry.lineupSlotId !== BENCH_SLOT_ID && entry.lineupSlotId !== IR_SLOT_ID,
     )
-    .map((entry) => ({
-      playerId: entry.playerId,
-      fullName: entry.playerPoolEntry.player.fullName,
-      positionId: entry.playerPoolEntry.player.defaultPositionId,
-      proTeamId: entry.playerPoolEntry.player.proTeamId,
-      points: entry.playerPoolEntry.appliedStatTotal ?? 0,
-      stats:
-        entry.playerPoolEntry.player.stats?.find(
-          (s) => s.statSourceId === ACTUAL_STAT_SOURCE_ID && s.scoringPeriodId === week,
-        )?.stats ?? {},
-    }));
+    .map((entry) => {
+      const weekStats = entry.playerPoolEntry.player.stats?.filter(
+        (s) => s.scoringPeriodId === week,
+      );
+      return {
+        playerId: entry.playerId,
+        fullName: entry.playerPoolEntry.player.fullName,
+        positionId: entry.playerPoolEntry.player.defaultPositionId,
+        proTeamId: entry.playerPoolEntry.player.proTeamId,
+        points: entry.playerPoolEntry.appliedStatTotal ?? 0,
+        projectedPoints:
+          weekStats?.find((s) => s.statSourceId === PROJECTED_STAT_SOURCE_ID)?.appliedTotal ??
+          null,
+        stats: weekStats?.find((s) => s.statSourceId === ACTUAL_STAT_SOURCE_ID)?.stats ?? {},
+      };
+    });
 }
 
 export async function getTeamBoxscore(

@@ -43,6 +43,11 @@ export function WeekCard({
             <span className="font-display text-3xl font-bold tabular-nums text-foreground">
               {formatPoints(team.totalPoints)}
             </span>
+            {team.projectedPoints !== null && (
+              <span className="font-mono text-xs tabular-nums text-muted">
+                Proj {formatPoints(team.projectedPoints)}
+              </span>
+            )}
           </div>
         </div>
       </button>

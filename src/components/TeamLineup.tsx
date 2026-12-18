@@ -10,6 +10,7 @@ interface BoxscorePlayerView {
   position: string;
   proTeam: string;
   points: number;
+  projectedPoints: number | null;
   statLine: string;
   headshotUrl: string;
 }
@@ -92,9 +93,16 @@ export function TeamLineupPanel({ boxscore }: { boxscore: BoxscoreState }) {
                   </div>
                 )}
               </div>
-              <span className="font-mono text-sm tabular-nums text-foreground">
-                {formatPoints(player.points)}
-              </span>
+              <div className="flex shrink-0 flex-col items-end">
+                <span className="font-mono text-sm tabular-nums text-foreground">
+                  {formatPoints(player.points)}
+                </span>
+                {player.projectedPoints !== null && (
+                  <span className="font-mono text-[11px] tabular-nums text-muted">
+                    proj {formatPoints(player.projectedPoints)}
+                  </span>
+                )}
+              </div>
             </div>
           ))}
         </div>

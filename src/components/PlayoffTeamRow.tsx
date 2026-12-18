@@ -72,6 +72,11 @@ export function PlayoffTeamRow({
               <span className="font-display text-2xl font-bold tabular-nums text-foreground">
                 {formatPoints(team.weekPoints)}
               </span>
+              {team.projectedPoints !== null && (
+                <span className="font-mono text-xs tabular-nums text-muted">
+                  Proj {formatPoints(team.projectedPoints)}
+                </span>
+              )}
               <span className={`font-mono text-xs tabular-nums sm:hidden ${seasonColor}`}>
                 {formatPoints(team.seasonPoints)} pts
               </span>

@@ -20,6 +20,8 @@ export interface WeeklyScoreRow {
   team_id: number;
   week: number;
   total_points: number;
+  /** ESPN's live projected total; only selected by views that show it. */
+  projected_points?: number | null;
   is_completed: boolean;
 }
 

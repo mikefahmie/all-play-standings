@@ -75,6 +75,11 @@ create table if not exists weekly_scores (
 comment on table weekly_scores is
   'One row per team per week per league. Source of truth for all-play standings, computed on read -- never persisted.';
 
+alter table weekly_scores add column if not exists projected_points numeric(7, 2);
+
+comment on column weekly_scores.projected_points is
+  'ESPN''s live projected total (totalProjectedPointsLive) as of the last ingestion. Set only for the current/in-progress week; null for completed weeks.';
+
 create index if not exists weekly_scores_league_week_idx
   on weekly_scores (league_id, week);
 create index if not exists weekly_scores_team_id_idx

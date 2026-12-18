@@ -98,6 +98,7 @@ export async function ingestAllWeeks(
           team_id: teamId,
           week: weekScores.week,
           total_points: score.totalPoints,
+          projected_points: score.projectedPoints,
           is_completed: weekScores.isCompleted,
           updated_at: nowIso,
         };

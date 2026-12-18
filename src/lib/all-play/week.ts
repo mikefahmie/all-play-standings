@@ -9,6 +9,8 @@ export interface WeekTeamResult {
   abbrev: string;
   logoUrl: string | null;
   totalPoints: number;
+  /** ESPN's live projected total; only set for the in-progress current week. */
+  projectedPoints: number | null;
   wins: number;
   losses: number;
   ties: number;
@@ -34,6 +36,7 @@ interface WeeklyScoreRow {
   team_id: number;
   week: number;
   total_points: number;
+  projected_points: number | null;
   is_completed: boolean;
 }
 
@@ -79,7 +82,7 @@ export async function getWeekData(
       .single<{ current_week: number | null }>(),
     supabase
       .from("weekly_scores")
-      .select("team_id, week, total_points, is_completed")
+      .select("team_id, week, total_points, projected_points, is_completed")
       .eq("league_id", leagueId),
   ]);
 
@@ -126,7 +129,9 @@ export async function getWeekData(
   }));
 
   const records = computeAllPlayRecords(teamScores);
-  const pointsByTeam = new Map(weekScores.map((row) => [row.team_id, row.total_points]));
+  const rowByTeam = new Map(weekScores.map((row) => [row.team_id, row]));
+  const isCompleted = weekScores.every((row) => row.is_completed);
+  const showProjections = targetWeek === currentWeek && !isCompleted;
 
   const results: WeekTeamResult[] = records
     .map((record) => {
@@ -137,7 +142,10 @@ export async function getWeekData(
         teamName: team?.name ?? "Unknown",
         abbrev: team?.abbrev ?? "???",
         logoUrl: team?.logo_url ?? null,
-        totalPoints: pointsByTeam.get(record.teamId) ?? 0,
+        totalPoints: rowByTeam.get(record.teamId)?.total_points ?? 0,
+        projectedPoints: showProjections
+          ? rowByTeam.get(record.teamId)?.projected_points ?? null
+          : null,
         wins: record.wins,
         losses: record.losses,
         ties: record.ties,
@@ -147,8 +155,6 @@ export async function getWeekData(
       if (b.wins !== a.wins) return b.wins - a.wins;
       return b.totalPoints - a.totalPoints;
     });
-
-  const isCompleted = weekScores.every((row) => row.is_completed);
 
   return {
     week: targetWeek,
