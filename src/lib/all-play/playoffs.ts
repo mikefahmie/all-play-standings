@@ -14,8 +14,11 @@ const ROUNDS = [
   { week: PLAYOFFS_START_WEEK + 2, label: "Round 3", advanceCount: 1 },
 ] as const;
 
+type PlayoffTeamRowSource = TeamRow & { espn_team_id: number };
+
 export interface PlayoffTeamResult {
   teamId: number;
+  espnTeamId: number;
   teamName: string;
   abbrev: string;
   logoUrl: string | null;
@@ -34,6 +37,7 @@ export interface PlayoffRound {
 }
 
 export interface PlayoffData {
+  currentWeek: number;
   rounds: PlayoffRound[];
   champion: PlayoffTeamResult | null;
 }
@@ -48,7 +52,7 @@ export async function getPlayoffData(leagueId: number): Promise<PlayoffData | nu
   ] = await Promise.all([
     supabase
       .from("teams")
-      .select("id, name, abbrev, logo_url")
+      .select("id, espn_team_id, name, abbrev, logo_url")
       .eq("league_id", leagueId),
     supabase
       .from("leagues")
@@ -66,14 +70,14 @@ export async function getPlayoffData(leagueId: number): Promise<PlayoffData | nu
   if (scoresError) throw new Error(scoresError.message);
 
   return buildPlayoffData(
-    (teamRows ?? []) as TeamRow[],
+    (teamRows ?? []) as PlayoffTeamRowSource[],
     (scoreRows ?? []) as WeeklyScoreRow[],
     leagueRow?.current_week,
   );
 }
 
 export function buildPlayoffData(
-  teams: TeamRow[],
+  teams: PlayoffTeamRowSource[],
   allScores: WeeklyScoreRow[],
   currentWeekFromLeague: number | null | undefined,
 ): PlayoffData | null {
@@ -150,6 +154,7 @@ export function buildPlayoffData(
       const team = teamById.get(entry.teamId);
       return {
         teamId: entry.teamId,
+        espnTeamId: team?.espn_team_id ?? 0,
         teamName: team?.name ?? "Unknown",
         abbrev: team?.abbrev ?? "???",
         logoUrl: team?.logo_url ?? null,
@@ -178,5 +183,5 @@ export function buildPlayoffData(
     field = teamResults.slice(0, roundDef.advanceCount).map((result) => result.teamId);
   }
 
-  return { rounds, champion };
+  return { currentWeek, rounds, champion };
 }
