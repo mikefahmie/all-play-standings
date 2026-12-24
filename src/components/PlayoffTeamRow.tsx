@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayoffStatusChip, playoffStatusClasses } from "@/components/PlayoffResultRow";
 import { TeamLineupPanel, useTeamLineup } from "@/components/TeamLineup";
 import { TeamLogo } from "@/components/TeamLogo";
 import { formatPoints } from "@/lib/all-play/format";
@@ -35,7 +36,9 @@ export function PlayoffTeamRow({
 
   return (
     <>
-      <div className="rounded border border-divider bg-[image:var(--gradient-surface)]">
+      <div
+        className={`rounded border bg-[image:var(--gradient-surface)] ${playoffStatusClasses(team.advanced, isComplete)}`}
+      >
         <button
           type="button"
           onClick={toggle}
@@ -51,8 +54,16 @@ export function PlayoffTeamRow({
             <span className="flex items-center gap-3">
               <TeamLogo logoUrl={team.logoUrl} abbrev={team.abbrev} />
               <span className="min-w-0">
-                <span className="block truncate font-semibold text-foreground">
-                  {team.teamName}
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-semibold text-foreground">
+                    {team.teamName}
+                  </span>
+                  {isComplete && (
+                    <PlayoffStatusChip
+                      advanced={team.advanced}
+                      isChampionRound={advanceCount === 1}
+                    />
+                  )}
                 </span>
                 <span className="text-xs text-muted">{team.abbrev}</span>
               </span>

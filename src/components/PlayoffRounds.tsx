@@ -1,7 +1,12 @@
+import { PlayoffResultRow } from "@/components/PlayoffResultRow";
 import { PlayoffTeamRow } from "@/components/PlayoffTeamRow";
 import { TeamLogo } from "@/components/TeamLogo";
 import { PLAYOFFS_START_WEEK } from "@/lib/all-play/league-calendar";
-import type { PlayoffData } from "@/lib/all-play/playoffs";
+import type {
+  PlayoffData,
+  PlayoffRound,
+  PlayoffTeamResult,
+} from "@/lib/all-play/playoffs";
 
 const FORMAT_ROUNDS = [
   { week: PLAYOFFS_START_WEEK, label: "Round 1", detail: "All 6 qualifiers play. Bottom 2 scores are cut." },
@@ -52,6 +57,11 @@ export function PlayoffFormatExplainer() {
 
 export function PlayoffRounds({ data }: { data: PlayoffData }) {
   const { currentWeek, rounds, champion } = data;
+  // Newest round on top. The newest round that has started is featured in
+  // full; every earlier round is complete and shows as a collapsible summary,
+  // expanded by default.
+  const newestFirst = [...rounds].reverse();
+  const featured = newestFirst.find((round) => round.isStarted);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
@@ -75,38 +85,111 @@ export function PlayoffRounds({ data }: { data: PlayoffData }) {
         </div>
       )}
 
-      {rounds.map((round) => (
-        <div key={round.week} className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold tracking-tight text-foreground">
-            {round.label}{" "}
-            <span className="text-sm font-normal text-muted">Week {round.week}</span>
-          </h2>
+      {newestFirst.map((round) => {
+        if (round.isStarted && round !== featured) {
+          return <PastRound key={round.week} round={round} />;
+        }
 
-          {!round.isStarted ? (
-            <p className="text-sm text-muted">Not started yet.</p>
-          ) : (
-            round.teams.map((team, index) => (
-              <PlayoffTeamRow
-                key={team.teamId}
-                rank={index + 1}
-                team={team}
-                week={round.week}
-                advanceCount={round.advanceCount}
-                isComplete={round.isComplete}
-                isCurrentWeek={round.week === currentWeek}
-                // A 0.00 "tie" just means nobody has scored yet, so it
-                // isn't worth calling out.
-                isTiedOnWeekPoints={
-                  team.weekPoints !== 0 &&
-                  [round.teams[index - 1], round.teams[index + 1]].some(
-                    (other) => other && other.weekPoints === team.weekPoints,
-                  )
-                }
-              />
-            ))
-          )}
-        </div>
-      ))}
+        return (
+          <div key={round.week} className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground">
+              <span>
+                {round.label}{" "}
+                <span className="text-sm font-normal text-muted">Week {round.week}</span>
+              </span>
+              {round.isStarted && <RoundTag isComplete={round.isComplete} />}
+            </h2>
+  
+            {!round.isStarted ? (
+              <p className="text-sm text-muted">Not started yet.</p>
+            ) : (
+              round.teams.map((team, index) => (
+                <PlayoffTeamRow
+                  key={team.teamId}
+                  rank={index + 1}
+                  team={team}
+                  week={round.week}
+                  advanceCount={round.advanceCount}
+                  isComplete={round.isComplete}
+                  isCurrentWeek={round.week === currentWeek}
+                  isTiedOnWeekPoints={isTiedWithNeighbor(round.teams, index)}
+                />
+              ))
+            )}
+          </div>
+        );
+      })}
     </div>
+  );
+}
+
+/**
+ * Whether a team's week score exactly matches the team ranked just above or
+ * below it, so season points decided the order. A 0.00 "tie" just means
+ * nobody has scored yet, so it isn't worth calling out.
+ */
+function isTiedWithNeighbor(teams: PlayoffTeamResult[], index: number): boolean {
+  const team = teams[index];
+  return (
+    team.weekPoints !== 0 &&
+    [teams[index - 1], teams[index + 1]].some(
+      (other) => other && other.weekPoints === team.weekPoints,
+    )
+  );
+}
+
+function RoundTag({ isComplete }: { isComplete: boolean }) {
+  return isComplete ? (
+    <span className="rounded bg-divider px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+      Final
+    </span>
+  ) : (
+    <span className="rounded bg-live/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-live">
+      Current
+    </span>
+  );
+}
+
+function PastRound({ round }: { round: PlayoffRound }) {
+  const advancedCount = round.teams.filter((team) => team.advanced).length;
+  const outCount = round.teams.length - advancedCount;
+  const isChampionRound = round.advanceCount === 1;
+
+  return (
+    <details open className="group rounded border border-divider bg-[image:var(--gradient-surface)]">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-bold tracking-tight text-foreground">
+              {round.label}{" "}
+              <span className="text-sm font-normal text-muted">Week {round.week}</span>
+            </span>
+            <RoundTag isComplete />
+          </span>
+          <span className="text-xs text-muted">
+            <span className="text-positive">
+              {isChampionRound ? "Champion" : `${advancedCount} advanced`}
+            </span>
+            {" · "}
+            <span className="text-error">{outCount} out</span>
+          </span>
+        </span>
+        <span className="shrink-0 whitespace-nowrap rounded bg-divider px-2.5 py-1 text-xs font-semibold tracking-tight text-foreground transition-colors group-hover:bg-foreground/20 group-open:bg-foreground group-open:text-background group-open:group-hover:bg-foreground/90 sm:px-3 sm:text-sm">
+          <span className="group-open:hidden">Show</span>
+          <span className="hidden group-open:inline">Hide</span>
+        </span>
+      </summary>
+      <div className="flex flex-col gap-1.5 border-t border-divider px-3 py-3">
+        {round.teams.map((team, index) => (
+          <PlayoffResultRow
+            key={team.teamId}
+            rank={index + 1}
+            team={team}
+            isChampionRound={isChampionRound}
+            isTiedOnWeekPoints={isTiedWithNeighbor(round.teams, index)}
+          />
+        ))}
+      </div>
+    </details>
   );
 }
