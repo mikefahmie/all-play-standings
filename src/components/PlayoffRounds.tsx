@@ -1,6 +1,6 @@
 import { PlayoffResultRow } from "@/components/PlayoffResultRow";
 import { PlayoffTeamRow } from "@/components/PlayoffTeamRow";
-import { TeamLogo } from "@/components/TeamLogo";
+import { ChampionBanner } from "@/components/ChampionBanner";
 import { PLAYOFFS_START_WEEK } from "@/lib/all-play/league-calendar";
 import type {
   PlayoffData,
@@ -71,19 +71,7 @@ export function PlayoffRounds({ data }: { data: PlayoffData }) {
         go to <span className="text-foreground">season points</span>.
       </p>
 
-      {champion && (
-        <div className="flex flex-col items-center gap-2 rounded border border-accent bg-[image:var(--gradient-surface)] px-4 py-6 text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wide text-accent">
-            League Champion
-          </span>
-          <span className="flex items-center gap-3">
-            <TeamLogo logoUrl={champion.logoUrl} abbrev={champion.abbrev} />
-            <span className="font-display text-2xl font-bold text-foreground">
-              {champion.teamName}
-            </span>
-          </span>
-        </div>
-      )}
+      {champion && <ChampionBanner champion={champion} />}
 
       {newestFirst.map((round) => {
         if (round.isStarted && round !== featured) {

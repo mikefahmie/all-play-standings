@@ -1,4 +1,4 @@
-import { getSupabaseClient } from "@/lib/supabase/server";
+﻿import { getSupabaseClient } from "@/lib/supabase/server";
 import { computeAllPlayRecords, type TeamScore } from "./compute";
 import { resolveRelevantScores } from "./current-week";
 import { isPlayoffsStarted, PLAYOFF_SPOTS, PLAYOFFS_START_WEEK } from "./league-calendar";
@@ -26,6 +26,8 @@ export interface PlayoffTeamResult {
   /** ESPN's live projected total; only set for the in-progress current round. */
   projectedPoints: number | null;
   seasonPoints: number;
+  /** Final regular-season all-play record (the basis for seeding). */
+  regularSeasonRecord: { wins: number; losses: number; ties: number; rank: number };
   advanced: boolean;
 }
 
@@ -111,6 +113,7 @@ export function buildPlayoffData(
   // field once a round completes.
   const seasonStandings = computeRegularSeasonStandings(teams, scores);
   let field = seasonStandings.slice(0, PLAYOFF_SPOTS).map((standing) => standing.teamId);
+  const standingByTeam = new Map(seasonStandings.map((standing) => [standing.teamId, standing]));
 
   const rounds: PlayoffRound[] = [];
   let champion: PlayoffTeamResult | null = null;
@@ -155,6 +158,7 @@ export function buildPlayoffData(
 
     const teamResults: PlayoffTeamResult[] = ranked.map((entry, index) => {
       const team = teamById.get(entry.teamId);
+      const standing = standingByTeam.get(entry.teamId);
       return {
         teamId: entry.teamId,
         espnTeamId: team?.espn_team_id ?? 0,
@@ -166,6 +170,12 @@ export function buildPlayoffData(
           ? weekRows?.get(entry.teamId)?.projected_points ?? null
           : null,
         seasonPoints: entry.seasonPoints,
+        regularSeasonRecord: {
+          wins: standing?.wins ?? 0,
+          losses: standing?.losses ?? 0,
+          ties: standing?.ties ?? 0,
+          rank: standing?.rank ?? 0,
+        },
         advanced: isComplete && index < roundDef.advanceCount,
       };
     });
